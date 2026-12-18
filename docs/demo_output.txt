@@ -1,0 +1,18 @@
+== 1. Pull 1,234 orders in pages of 100 from an API that fails on purpose
+     request #3,#4 -> HTTP 500   #6 -> stalls past the client timeout   #8,#15 -> 429 (Retry-After: 2)
+     request #11 -> truncated JSON   every page also repeats the previous page's last 5 records
+  http attempts=19  retries=6  429s=2  5xx=2  timeouts=1  bad-json=1  total backoff=4.8s
+  pages=13  raw records=1294  (sha256 52b98035462a...)
+  every 429 was honoured: waits of exactly 2.0s -> True
+  after dedupe: 1,234 rows, unique order_id: True, matches source: True
+
+== 2. Crash in the middle of a run, then resume
+  run 2 attempt 1: process killed after page 5; http requests so far=5
+  run 2 attempt 2: resumed from page 5, made 8 requests (not 13), total records=1234
+  resumed run's files identical to an uninterrupted run: True
+  loading a run without _SUCCESS is refused: run run-4 has no _SUCCESS marker: it is incomplete, refusing to load it
+
+== 3. Failures that must NOT be retried, and retries that must eventually stop
+  bad token -> HTTP 401: {"error": "bad token"} after 1 request (no pointless retries)
+  permanent outage -> GET /v1/orders failed after 4 attempts (last error: HTTP 500)
+  backoff delays (full jitter, cap grows 0.5s,1s,2s): [0.32, 0.03, 0.55]

@@ -1,0 +1,8 @@
+flowchart LR
+  API["REST API<br/>(local mock server with injected faults)"] --> CLIENT["ApiClient<br/>retry, backoff + jitter, Retry-After, timeout"]
+  CLIENT -->|"429 / 5xx / timeouts: retry<br/>4xx: fail fast"| CLIENT
+  CLIENT --> PAGES["ingest_orders()<br/>page by page"]
+  PAGES --> LAND[("Landing folder<br/>one file per page + manifest")]
+  LAND -->|"crash? rerun resumes at next page"| PAGES
+  LAND --> DEDUP["load_deduplicated()"]
+  DEDUP --> OUT["Clean DataFrame"]
